@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Resume Corrector — ResumeForge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,300&display=swap" rel="stylesheet">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';</script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+<style>
+:root {
+  --ink: #0f0e0d; 
+  --paper: #f4f2ee; 
+  --muted: #8a8279;
+  --border: #e2ddd7; 
+  --accent: #c8502a; 
+  --accent2: #e8a87c;
+  --accent-light: #fdf0ea; 
+  --green: #2d6a4f;
+  --card-bg: #ffffff;
+  --form-bg: #fafaf9;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { 
+  font-family: 'DM Sans', sans-serif; 
+  background: var(--paper); 
+  color: var(--ink); 
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  line-height: 1.5;
+}
+
+/* ═══ TYPOGRAPHY & UTILS ═══ */
+h1, h2, h3 { font-family: 'DM Serif Display', serif; font-weight: normal; }
+.container { max-width: 800px; margin: 0 auto; padding: 0 24px; width: 100%; }
+.text-accent { color: var(--accent); }
+
+.btn {
+  display: inline-flex; justify-content: center; align-items: center; gap: 8px;
+  padding: 14px 24px; border-radius: 8px; font-family: 'DM Sans', sans-serif;
+  font-weight: 700; text-decoration: none; transition: all 0.2s ease;
+  cursor: pointer; border: none; font-size: 0.95em;
+}
+.btn-primary {
+  background: var(--accent); color: #fff;
+  box-shadow: 0 4px 12px rgba(200,80,42,0.15);
+}
+.btn-primary:hover {
+  background: #b34222; transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(200,80,42,0.25);
+}
+.btn-secondary {
+  background: var(--form-bg); color: var(--ink);
+  border: 1.5px solid var(--border);
+}
+.btn-secondary:hover {
+  background: #fff; border-color: var(--ink);
+}
+.btn:disabled { opacity: 0.6; cursor: wait; transform: none !important; box-shadow: none !important; }
+
+/* ═══ NAVBAR ═══ */
+.navbar {
+  background: var(--card-bg);
+  position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+  border-bottom: 1px solid var(--border); padding: 16px 0;
+}
+.nav-content { display: flex; justify-content: space-between; align-items: center; max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+.logo { font-family: 'DM Serif Display', serif; font-size: 1.4em; letter-spacing: -0.5px; display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--ink); }
+.logo .dot { color: var(--accent); }
+.logo-badge { font-size: 0.45em; background: var(--accent); color: #fff; padding: 3px 8px; border-radius: 20px; font-family: 'DM Sans', sans-serif; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; }
+.nav-links { display: flex; gap: 24px; align-items: center; }
+.nav-links a { text-decoration: none; color: var(--muted); font-weight: 600; font-size: 0.85em; transition: color 0.2s; }
+.nav-links a:hover { color: var(--ink); }
+
+/* ═══ MAIN LAYOUT ═══ */
+.tool-wrapper { flex: 1; padding: 120px 0 80px; display: flex; flex-direction: column; align-items: center; }
+
+/* Header Area */
+.header-section { text-align: center; margin-bottom: 40px; }
+.header-tag { font-size: 0.65em; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: var(--accent); margin-bottom: 12px; display: inline-block; background: var(--accent-light); padding: 6px 12px; border-radius: 20px; }
+.header-section h1 { font-size: 2.8em; margin-bottom: 12px; color: var(--ink); line-height: 1.1; }
+.header-section p { font-size: 1.05em; color: var(--muted); max-width: 600px; margin: 0 auto; }
+
+/* Elegant Form Card */
+.form-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 32px;
+  width: 100%;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.03);
+  transition: all 0.4s ease;
+}
+
+.field { margin-bottom: 24px; }
+.field-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.field-header label { font-size: 0.9em; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 8px; }
+.step-num { background: var(--paper); color: var(--muted); border: 1px solid var(--border); width: 24px; height: 24px; display: flex; justify-content: center; align-items: center; border-radius: 50%; font-size: 0.75em; font-weight: 800; }
+
+/* Slim Upload Box */
+.pdf-upload-box { 
+  border: 1.5px dashed var(--border); border-radius: 8px; padding: 16px 20px; 
+  display: flex; align-items: center; gap: 16px; cursor: pointer; 
+  background: var(--form-bg); transition: all 0.2s; 
+}
+.pdf-upload-box:hover { border-color: var(--accent); background: var(--accent-light); }
+.pdf-upload-box.uploaded { border-color: var(--green); background: #f0fdf4; border-style: solid; }
+.pdf-icon { font-size: 1.5em; color: var(--muted); }
+.pdf-upload-box.uploaded .pdf-icon { color: var(--green); }
+.pdf-text { flex: 1; font-size: 0.9em; color: var(--muted); font-weight: 600; }
+.pdf-upload-box.uploaded .pdf-text { color: var(--green); }
+
+/* Compact Textarea */
+.ai-textarea { 
+  width: 100%; padding: 16px; border-radius: 8px; border: 1.5px solid var(--border); 
+  background: var(--form-bg); color: var(--ink); font-family: 'DM Sans', sans-serif; 
+  font-size: 0.9em; resize: vertical; min-height: 120px; outline: none; transition: all 0.2s; 
+}
+.ai-textarea:focus { border-color: var(--accent); background: #fff; box-shadow: 0 0 0 3px rgba(200,80,42,0.1); }
+
+/* Sleek Minimal Loading State */
+.loading-indicator {
+  display: none; flex-direction: column; align-items: center; gap: 16px; padding: 40px 0;
+}
+.loader-bar { width: 200px; height: 3px; background: var(--border); border-radius: 3px; overflow: hidden; position: relative; }
+.loader-fill { position: absolute; top: 0; left: 0; height: 100%; width: 40%; background: var(--accent); border-radius: 3px; animation: scan 1.5s ease-in-out infinite; }
+.loader-text { font-size: 0.85em; font-weight: 700; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; animation: pulse 1.5s infinite; }
+
+/* Minimalist Results Area */
+.results-wrapper {
+  width: 100%; display: none; opacity: 0; transform: translateY(20px); transition: all 0.5s ease;
+}
+.results-wrapper.show { display: block; opacity: 1; transform: translateY(0); }
+
+.ai-result-box {
+  background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px;
+  padding: 40px; box-shadow: 0 8px 30px rgba(0,0,0,0.03); margin-top: 24px;
+}
+
+/* Highly Refined Markdown Styles */
+.markdown-body { font-family: 'DM Sans', sans-serif; font-size: 0.95em; line-height: 1.7; color: var(--ink); }
+.markdown-body h1 { font-family: 'DM Serif Display', serif; font-size: 2.2em; color: var(--accent); border-bottom: 2px solid var(--border); padding-bottom: 12px; margin-bottom: 24px; text-align: center; }
+.markdown-body h2 { font-size: 1.2em; color: var(--ink); margin: 32px 0 16px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; }
+.markdown-body p { margin-bottom: 16px; color: #444; }
+.markdown-body ul { padding-left: 20px; margin-bottom: 24px; color: #444; }
+.markdown-body li { margin-bottom: 8px; }
+.markdown-body li::marker { color: var(--accent); }
+.markdown-body strong { color: var(--ink); font-weight: 800; }
+.markdown-body code { background: var(--accent-light); color: var(--accent); padding: 2px 6px; border-radius: 4px; font-size: 0.9em; font-weight: 700; font-family: 'DM Sans', sans-serif; border: 1px solid rgba(200,80,42,0.2); }
+.markdown-body blockquote { background: var(--form-bg); border-left: 3px solid var(--accent); padding: 16px; margin: 0 0 16px; border-radius: 0 6px 6px 0; font-style: italic; color: #555; }
+.markdown-body blockquote p { margin-bottom: 8px; }
+.markdown-body blockquote p:last-child { margin-bottom: 0; }
+
+.action-row { display: flex; gap: 12px; margin-top: 24px; justify-content: flex-end; }
+
+/* FOOTER */
+footer { border-top: 1px solid var(--border); padding: 30px 0; text-align: center; margin-top: auto; background: var(--card-bg); }
+.footer-text { color: var(--muted); font-size: 0.85em; }
+
+/* ANIMATIONS */
+@keyframes scan { 0% { left: -40%; } 50% { left: 100%; } 100% { left: -40%; } }
+@keyframes pulse { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+
+/* RESPONSIVE */
+@media (max-width: 600px) {
+  .header-section h1 { font-size: 2.2em; }
+  .form-card, .ai-result-box { padding: 24px 20px; }
+  .action-row { flex-direction: column; }
+  .action-row .btn { width: 100%; }
+}
+</style>
+</head>
+<body>
+
+  <nav class="navbar">
+    <div class="nav-content">
+      <a href="index.html" class="logo">Resume<span class="dot"></span>sync<span class="logo-badge">ATS BY SHUBHAM</span></a>
+      <div class="nav-links">
+        <a href="builder.html" class="btn btn-primary" style="padding: 8px 16px; font-size: 0.85em;">Open Builder</a>
+      </div>
+    </div>
+  </nav>
+
+  <section class="tool-wrapper">
+    <div class="container">
+      
+      <div class="header-section" id="toolHeader">
+        <span class="header-tag">AI Analysis</span>
+        <h1>Resume Corrector</h1>
+        <p>Ensure your resume passes the ATS algorithm. Upload your PDF and paste a job description to receive targeted keyword and content improvements.</p>
+      </div>
+      
+      <div class="form-card" id="formCard">
+        <div class="field">
+          <div class="field-header">
+            <label><span class="step-num">1</span> Upload Current Resume</label>
+          </div>
+          <div class="pdf-upload-box" id="pdfDropZone" onclick="document.getElementById('resumePdf').click()">
+            <input type="file" id="resumePdf" accept="application/pdf" style="display:none" onchange="handlePdfSelect(event)">
+            <div class="pdf-icon" id="pdfIcon">📄</div>
+            <div class="pdf-text" id="pdfUploadText">Click to select your PDF resume</div>
+          </div>
+        </div>
+        
+        <div class="field">
+          <div class="field-header">
+            <label><span class="step-num">2</span> Target Job Description</label>
+          </div>
+          <textarea id="jobDescText" class="ai-textarea" placeholder="Paste the job requirements, responsibilities, and technical skills here..."></textarea>
+        </div>
+        
+        <button id="aiSubmitBtn" class="btn btn-primary" style="width: 100%;" onclick="runAICorrector()">Analyze Resume</button>
+        
+        <div class="loading-indicator" id="loadingIndicator">
+          <div class="loader-text">Analyzing ATS Matrix...</div>
+          <div class="loader-bar"><div class="loader-fill"></div></div>
+        </div>
+      </div>
+      
+      <div class="results-wrapper" id="resultsWrapper">
+        <div class="action-row" style="margin-top: 0; margin-bottom: 16px; justify-content: flex-start;">
+            <button class="btn btn-secondary" style="padding: 8px 16px; font-size: 0.8em;" onclick="resetCorrector()">← New Analysis</button>
+        </div>
+        
+        <div class="ai-result-box">
+          <div id="aiOutputText" class="markdown-body"></div>
+          
+          <div class="action-row" style="border-top: 1px solid var(--border); padding-top: 24px; margin-top: 32px;">
+            <a href="builder.html" class="btn btn-primary">Apply Changes in Builder →</a>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      <p class="footer-text">© 2026 Resume Sync. Designed for clarity and results by SHUBHAM PANCHLA</p>
+    </div>
+  </footer>
+
+<script>
+let extractedResumeText = "";
+
+// 1. Handle PDF Upload (Minimalist UI update)
+async function handlePdfSelect(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const box = document.getElementById('pdfDropZone');
+  const text = document.getElementById('pdfUploadText');
+  const icon = document.getElementById('pdfIcon');
+  
+  box.classList.add('uploaded');
+  icon.innerHTML = '✓';
+  text.innerHTML = `<strong>${file.name}</strong> loaded securely.`;
+
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument(arrayBuffer).promise;
+    extractedResumeText = "";
+    
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      const pageText = content.items.map(item => item.str).join(' ');
+      extractedResumeText += pageText + '\n';
+    }
+  } catch (err) {
+    console.error("PDF Parsing Error: ", err);
+    icon.innerHTML = '✕';
+    text.innerHTML = "Error reading PDF. Ensure it is text-based.";
+    box.classList.remove('uploaded');
+    extractedResumeText = "";
+  }
+}
+
+// 2. Main API Call to Groq
+async function runAICorrector() {
+  const jobDesc = document.getElementById('jobDescText').value.trim();
+  const btn = document.getElementById('aiSubmitBtn');
+  const loader = document.getElementById('loadingIndicator');
+  const formCard = document.getElementById('formCard');
+  const resultsWrap = document.getElementById('resultsWrapper');
+  const outputText = document.getElementById('aiOutputText');
+  
+  if (!extractedResumeText) {
+    alert("Please upload your PDF resume first.");
+    return;
+  }
+  if (!jobDesc) {
+    alert("Please paste the target job description.");
+    return;
+  }
+
+  // Switch to Loading State
+  btn.style.display = 'none';
+  loader.style.display = 'flex';
+  resultsWrap.classList.remove('show');
+  outputText.innerHTML = "";
+
+  const prompt = `You are an elite ATS algorithm simulator and Career Coach.
+Analyze the provided resume against the provided job description.
+Provide your analysis STRICTLY in the following Markdown format. Be concise, professional, and highly actionable. No pleasantries.
+
+# [Score]% Match
+
+## Missing Critical Keywords
+List 5 essential keywords found in the JD missing from the resume. Use backticks for the keyword.
+* \`Keyword\` - Brief reason why it matters.
+
+## Strategic Recommendations
+Provide 3 specific changes the user must make to improve their match rate.
+
+## Bullet Point Improvements
+Select 2 weak bullet points from the resume. Rewrite them to be impactful, using the missing keywords.
+> **Before:** [Original bullet]  
+> **After:** [Rewritten bullet highlighting impact]
+
+--- RESUME TEXT ---
+${extractedResumeText}
+
+--- JOB DESCRIPTION ---
+${jobDesc}`;
+
+  // USER API KEY
+  const API_KEY = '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';
+
+  try {
+    const payload = {
+      model: "openai/gpt-oss-120b", 
+      messages: [{ role: "user", content: prompt }],
+      temperature: 0.6, 
+      max_completion_tokens: 8192,
+      top_p: 1,
+      stream: true
+    };
+
+    let response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${API_KEY}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+
+    if (!response.ok) {
+        payload.model = "llama3-70b-8192";
+        response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${API_KEY}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+    }
+
+    if (!response.ok) throw new Error("API request failed.");
+
+    // Hide form, show results container
+    formCard.style.display = 'none';
+    resultsWrap.classList.add('show');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    // 3. Streaming Logic
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder("utf-8");
+    let fullResult = "";
+    let buffer = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop(); 
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (trimmed.startsWith('data: ')) {
+          const dataStr = trimmed.slice(6);
+          if (dataStr === '[DONE]') continue;
+          
+          try {
+            const data = JSON.parse(dataStr);
+            const delta = data.choices[0]?.delta?.content || '';
+            fullResult += delta;
+            
+            // Convert markdown to HTML dynamically
+            outputText.innerHTML = marked.parse(fullResult);
+            
+          } catch (e) {}
+        }
+      }
+    }
+
+  } catch (error) {
+    console.error(error);
+    formCard.style.display = 'block';
+    resultsWrap.classList.add('show');
+    outputText.innerHTML = `<p style="color: #c44;"><strong>Connection Error:</strong> Could not reach AI servers. Please verify your API key.</p>`;
+  } finally {
+    btn.style.display = 'inline-flex';
+    loader.style.display = 'none';
+  }
+}
+
+// Reset Tool
+function resetCorrector() {
+  document.getElementById('jobDescText').value = '';
+  document.getElementById('resumePdf').value = '';
+  document.getElementById('pdfDropZone').classList.remove('uploaded');
+  document.getElementById('pdfIcon').innerHTML = '📄';
+  document.getElementById('pdfUploadText').innerHTML = 'Click to select your PDF resume';
+  extractedResumeText = '';
+  
+  document.getElementById('resultsWrapper').classList.remove('show');
+  
+  setTimeout(() => {
+    document.getElementById('formCard').style.display = 'block';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, 300);
+}
+</script>
+
+</body>
+</html>

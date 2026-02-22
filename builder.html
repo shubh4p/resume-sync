@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ResumeForge — ATS-Ready Resume Builder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,300&family=Playfair+Display:wght@400;600;700&family=Source+Sans+3:wght@300;400;600;700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+:root {
+  --ink: #0f0e0d; --paper: #f4f2ee; --muted: #8a8279;
+  --border: #e2ddd7; --accent: #c8502a; --accent2: #e8a87c;
+  --accent-light: #fdf0ea; --green: #2d6a4f;
+  --sidebar-bg: #141312; --sidebar-text: #f0ede8;
+  --card-bg: #ffffff; --form-bg: #fafaf9;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'DM Sans', sans-serif; background: var(--paper); color: var(--ink); min-height: 100vh; display: flex; flex-direction: column; margin: 0; }
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #ccc8c2; border-radius: 10px; }
+
+/* TOPBAR */
+.topbar { background: var(--sidebar-bg); color: var(--sidebar-text); padding: 0 28px; height: 56px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 300; border-bottom: 1px solid #2a2826; flex-shrink: 0; box-shadow: 0 2px 20px rgba(0,0,0,0.35); }
+.logo { font-family: 'DM Serif Display', serif; font-size: 1.3em; letter-spacing: -0.5px; display: flex; align-items: center; gap: 9px; }
+.logo .dot { color: var(--accent); }
+.logo-badge { font-size: 0.5em; background: var(--accent); color: #fff; padding: 2px 8px; border-radius: 20px; font-family: 'DM Sans', sans-serif; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; vertical-align: middle; }
+.topbar-steps { display: flex; align-items: center; }
+.top-step { display: flex; align-items: center; gap: 8px; padding: 0 16px; color: #5a5753; font-size: 0.72em; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; cursor: pointer; transition: color 0.2s; position: relative; user-select: none; }
+.top-step::after { content: '›'; position: absolute; right: -1px; color: #3a3835; font-size: 1.3em; line-height: 1; }
+.top-step:last-child::after { display: none; }
+.top-step .sn { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #3a3835; display: flex; align-items: center; justify-content: center; font-size: 0.8em; transition: all 0.3s; flex-shrink: 0; }
+.top-step.active { color: var(--sidebar-text); }
+.top-step.active .sn { background: var(--accent); border-color: var(--accent); color: #fff; }
+.top-step.done { color: #6db890; }
+.top-step.done .sn { background: var(--green); border-color: var(--green); color: #fff; }
+.topbar-right { display: flex; align-items: center; gap: 10px; }
+.btn-export-top { background: var(--accent); color: #fff; border: none; padding: 8px 18px; border-radius: 7px; cursor: pointer; font-family: 'DM Sans', sans-serif; font-weight: 700; font-size: 0.8em; transition: all 0.2s; display: flex; align-items: center; gap: 6px; }
+.btn-export-top:hover { background: #b34222; transform: translateY(-1px); box-shadow: 0 4px 14px rgba(200,80,42,0.35); }
+.btn-export-top:disabled { opacity: 0.6; cursor: wait; transform: none; }
+.progress-bar { height: 3px; background: #2a2826; flex-shrink: 0; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width 0.5s cubic-bezier(0.4,0,0.2,1); }
+
+/* MAIN - explicit height minus header */
+.main { display: flex; flex: 1; height: calc(100vh - 59px); }
+
+/* FORM PANEL */
+.form-panel { width: 400px; flex-shrink: 0; background: var(--card-bg); border-right: 1px solid var(--border); overflow-y: auto; display: flex; flex-direction: column; height: 100%; }
+.step-content { display: none; flex-direction: column; min-height: 100%; }
+.step-content.active { display: flex; animation: slideUp 0.3s ease; }
+@keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.step-header { padding: 24px 24px 15px; border-bottom: 1px solid var(--border); background: var(--card-bg); position: sticky; top: 0; z-index: 10; }
+.step-label { font-size: 0.63em; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
+.step-title { font-family: 'DM Serif Display', serif; font-size: 1.42em; color: var(--ink); line-height: 1.2; }
+.step-sub { color: var(--muted); font-size: 0.79em; margin-top: 4px; line-height: 1.45; }
+.step-body { padding: 16px 24px; flex: 1; }
+
+/* SECTION TOGGLE */
+.sec-toggle { display: flex; align-items: center; justify-content: space-between; cursor: pointer; user-select: none; margin: 20px 0 13px; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
+.sec-toggle-left { display: flex; align-items: center; gap: 8px; font-size: 0.66em; font-weight: 900; letter-spacing: 2px; text-transform: uppercase; color: var(--ink); }
+.sec-toggle-right { display: flex; align-items: center; gap: 7px; }
+.toggle-eye { font-size: 0.72em; font-weight: 700; padding: 3px 9px; border-radius: 20px; border: 1.5px solid var(--border); background: var(--form-bg); color: var(--muted); cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 4px; font-family: 'DM Sans', sans-serif; }
+.toggle-eye:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+.toggle-eye.eye-hidden { background: #fee2d5; border-color: var(--accent); color: var(--accent); }
+.sec-chevron { color: var(--muted); font-size: 0.75em; transition: transform 0.25s; display: inline-block; }
+.sec-toggle.collapsed .sec-chevron { transform: rotate(-90deg); }
+.sec-body.collapsed { display: none; }
+
+/* FORM FIELDS */
+.field { margin-bottom: 13px; }
+.field label { display: block; font-size: 0.68em; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.field input, .field textarea { width: 100%; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 8px; font-family: 'DM Sans', sans-serif; font-size: 0.88em; color: var(--ink); background: var(--form-bg); transition: border-color 0.2s, box-shadow 0.2s, background 0.2s; outline: none; }
+.field input:focus, .field textarea:focus { border-color: var(--accent); background: #fff; box-shadow: 0 0 0 3px rgba(200,80,42,0.1); }
+.field textarea { resize: vertical; min-height: 84px; line-height: 1.55; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* PHOTO UPLOAD */
+.photo-box { border: 2px dashed var(--border); border-radius: 10px; padding: 18px; text-align: center; cursor: pointer; transition: all 0.2s; background: var(--form-bg); position: relative; overflow: hidden; }
+.photo-box:hover { border-color: var(--accent); background: var(--accent-light); }
+.photo-box input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.photo-thumb { width: 62px; height: 62px; border-radius: 50%; object-fit: cover; border: 2.5px solid var(--accent); display: none; margin: 0 auto 8px; }
+.photo-icon { font-size: 1.7em; margin-bottom: 4px; }
+.photo-text { font-size: 0.77em; color: var(--muted); line-height: 1.4; }
+
+/* ENTRY CARDS */
+.entry-card { background: var(--form-bg); border: 1.5px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 11px; position: relative; transition: border-color 0.2s; }
+.entry-card:hover { border-color: #c0bab2; }
+.entry-card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.entry-card-title { font-size: 0.68em; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); }
+.entry-card-right { display: flex; align-items: center; gap: 8px; }
+.entry-card-num { font-size: 0.65em; background: var(--accent); color: #fff; width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; flex-shrink: 0; }
+.btn-remove-entry { background: transparent; border: 1.5px solid #f5c0b0; color: #c44; border-radius: 6px; padding: 3px 9px; font-size: 0.68em; cursor: pointer; font-family: 'DM Sans', sans-serif; font-weight: 700; transition: all 0.2s; }
+.btn-remove-entry:hover { background: #fee; border-color: #c44; }
+.btn-add-entry { width: 100%; padding: 10px; border: 2px dashed #d0c8c0; border-radius: 8px; background: transparent; color: var(--muted); font-family: 'DM Sans', sans-serif; font-size: 0.8em; font-weight: 700; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 4px; }
+.btn-add-entry:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+
+/* STEP NAV */
+.step-nav { padding: 14px 24px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; background: var(--card-bg); position: sticky; bottom: 0; z-index: 10; margin-top: auto; }
+.btn-next, .btn-back { padding: 10px 22px; border-radius: 8px; font-family: 'DM Sans', sans-serif; font-weight: 700; font-size: 0.84em; cursor: pointer; transition: all 0.2s; border: none; }
+.btn-next { background: var(--ink); color: #fff; margin-left: auto; }
+.btn-next:hover { background: #2a2826; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+.btn-back { background: transparent; color: var(--muted); border: 1.5px solid var(--border); }
+.btn-back:hover { border-color: var(--ink); color: var(--ink); }
+.btn-nav-export { background: var(--accent); color: #fff; border: none; padding: 10px 22px; border-radius: 8px; font-family: 'DM Sans', sans-serif; font-weight: 700; font-size: 0.84em; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 6px; }
+.btn-nav-export:hover { background: #b34222; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(200,80,42,0.3); }
+.btn-nav-export:disabled { opacity: 0.6; cursor: wait; transform: none; }
+
+/* LOADING OVERLAY */
+.export-overlay { position: fixed; inset: 0; background: rgba(20,19,18,0.85); z-index: 9999; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 16px; }
+.export-overlay.show { display: flex; }
+.export-spinner { width: 48px; height: 48px; border: 3px solid #3a3835; border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.export-overlay p { color: #f0ede8; font-family: 'DM Sans', sans-serif; font-size: 0.9em; font-weight: 600; letter-spacing: 0.5px; }
+
+/* PREVIEW PANEL */
+.preview-panel { flex: 1; background: #b5b0a9; overflow: auto; height: 100%; display: flex; flex-direction: column; padding-bottom: 40px; }
+
+/* TEMPLATE SELECTOR BAR */
+.tmpl-bar { position: sticky; top: 0; z-index: 50; width: 100%; background: rgba(182,177,169,0.97); backdrop-filter: blur(8px); padding: 11px 0; display: flex; justify-content: center; gap: 8px; border-bottom: 1px solid rgba(0,0,0,0.12); flex-wrap: wrap; }
+.tmpl-btn { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 12px; border-radius: 10px; cursor: pointer; border: 2px solid transparent; background: rgba(255,255,255,0.55); transition: all 0.22s; font-family: 'DM Sans', sans-serif; min-width: 86px; }
+.tmpl-btn:hover { background: rgba(255,255,255,0.85); border-color: rgba(0,0,0,0.12); transform: translateY(-1px); }
+.tmpl-btn.selected { background: #fff; border-color: var(--accent); box-shadow: 0 3px 14px rgba(200,80,42,0.25); }
+.tmpl-preview { width: 60px; height: 42px; border-radius: 4px; overflow: hidden; border: 1px solid rgba(0,0,0,0.1); }
+.tmpl-name { font-size: 0.64em; font-weight: 900; letter-spacing: 0.5px; text-transform: uppercase; color: var(--ink); }
+.tmpl-tag { font-size: 0.56em; color: var(--green); font-weight: 800; }
+
+/* Mini template previews */
+.tp1 { background:#fff; width:100%; height:100%; display:flex; flex-direction:column; }
+.tp1 .ph { height:13px; background:#1a1917; }
+.tp1 .pb { flex:1; display:flex; }
+.tp1 .pl { width:36%; background:#f0ede8; }
+.tp1 .pr { flex:1; padding:2px 3px; display:flex; flex-direction:column; gap:2px; justify-content:center; }
+.tp2 { background:#fff; width:100%; height:100%; display:grid; grid-template-columns:40% 60%; }
+.tp2 .pl2 { background:#1e2a3a; }
+.tp2 .pr2 { padding:2px 3px; display:flex; flex-direction:column; gap:2px; justify-content:center; }
+.tp3 { background:#fff; width:100%; height:100%; padding:3px; display:flex; flex-direction:column; gap:1px; }
+.tp3 .ph3 { border-bottom:1.5px solid #333; padding-bottom:2px; margin-bottom:2px; display:flex; flex-direction:column; gap:1px; }
+.tp4 { background:#13120f; width:100%; height:100%; padding:3px; display:flex; flex-direction:column; gap:2px; }
+.tp4 .ph4 { height:8px; border-bottom:1px solid #c8502a; margin-bottom:2px; }
+.tp4 .pb4 { display:grid; grid-template-columns:58% 42%; gap:2px; flex:1; }
+.tp4 .pb4l, .tp4 .pb4r { display:flex; flex-direction:column; gap:2px; }
+/* New Template Previews */
+.tp5 { background:#fff; width:100%; height:100%; padding:3px; display:flex; flex-direction:column; align-items:center; gap:2px; }
+.tp5 .ph5 { height:4px; width:50%; background:#111; margin-bottom:1px; }
+.tp5 .ln.c { margin: 0 auto; }
+.tp6 { background:#fff; width:100%; height:100%; padding:3px; display:flex; flex-direction:column; gap:2px; }
+.tp6 .ph6 { display:flex; justify-content:space-between; border-bottom:1px solid #ccc; padding-bottom:2px; margin-bottom:1px; }
+.tp6 .ph6l { width:60%; }
+.tp6 .ph6r { width:35%; display:flex; flex-direction:column; gap:1px; align-items:flex-end; }
+
+.ln { height:2px; border-radius:1px; }
+
+.resume-wrap { margin: 24px auto 0; padding: 0 24px; width: max-content; }
+.resume-template { display: none; }
+.resume-template.vis { display: flex; }
+.rphoto { display: none; }
+.sec-hidden-on-resume { display: none !important; }
+
+/* ══════ TEMPLATE 1: CLASSIC ATS ══════ */
+.tmpl-1 { width:210mm; min-height:297mm; background:#fff; box-shadow:0 8px 40px rgba(0,0,0,0.22); font-family:'Lato',sans-serif; color:#222; flex-direction:column; }
+.t1h { background:#1a1917; color:#f0ede8; padding:26px 34px; display:flex; align-items:center; gap:20px; }
+.t1photo { width:76px; height:76px; border-radius:50%; object-fit:cover; border:2.5px solid var(--accent); flex-shrink:0; }
+.t1ht { flex:1; }
+.t1name { font-size:1.9em; font-weight:700; letter-spacing:0.4px; line-height:1; margin-bottom:4px; }
+.t1hl { font-size:0.76em; color:var(--accent); font-weight:700; letter-spacing:1.8px; text-transform:uppercase; margin-bottom:9px; }
+.t1ct { display:flex; flex-wrap:wrap; gap:3px 13px; font-size:0.7em; color:#b0ada8; }
+.t1body { display:grid; grid-template-columns:65mm 1fr; flex:1; }
+.t1left { background:#f7f5f2; padding:20px 17px; border-right:1px solid #e8e4df; }
+.t1right { padding:20px 24px; }
+.t1stl { font-size:0.59em; font-weight:900; letter-spacing:2.5px; text-transform:uppercase; color:#fff; background:#1a1917; padding:4px 10px; margin-bottom:9px; border-radius:2px; display:inline-block; }
+.t1str { font-size:0.59em; font-weight:900; letter-spacing:2.5px; text-transform:uppercase; color:var(--accent); border-bottom:2px solid var(--accent); padding-bottom:4px; margin-bottom:10px; }
+.t1lsec { margin-bottom:15px; }
+.t1edu { margin-bottom:10px; }
+.t1edeg { font-size:0.74em; font-weight:700; color:#1a1917; line-height:1.3; }
+.t1einst { font-size:0.68em; color:#666; }
+.t1emeta { font-size:0.66em; color:var(--accent); font-weight:700; margin-top:2px; }
+.t1sk { font-size:0.71em; color:#444; margin-bottom:4px; display:flex; align-items:center; gap:7px; }
+.t1skd { width:5px; height:5px; border-radius:50%; background:var(--accent); flex-shrink:0; }
+.t1lang { font-size:0.71em; color:#444; margin-bottom:3px; }
+.t1sec { margin-bottom:15px; }
+.t1obj { font-size:0.78em; color:#333; line-height:1.65; border-left:3px solid var(--accent); padding:9px 12px; background:#fdf9f7; border-radius:0 5px 5px 0; margin-bottom:14px; font-style:italic; }
+.t1ei { margin-bottom:11px; }
+.t1eh { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:1px; }
+.t1er { font-size:0.81em; font-weight:700; color:#1a1917; }
+.t1ed { font-size:0.67em; color:#888; }
+.t1ec { font-size:0.7em; color:var(--accent); font-weight:700; margin-bottom:4px; }
+.t1edesc { font-size:0.72em; color:#444; line-height:1.6; white-space:pre-line; }
+.t1pi { margin-bottom:10px; }
+.t1ph { display:flex; justify-content:space-between; align-items:baseline; }
+.t1pt { font-size:0.8em; font-weight:700; color:#1a1917; }
+.t1ptech { font-size:0.66em; color:#888; font-style:italic; }
+.t1pdesc { font-size:0.72em; color:#444; line-height:1.6; white-space:pre-line; }
+.t1ach { font-size:0.71em; color:#444; line-height:1.65; margin-bottom:3px; display:flex; gap:7px; align-items:flex-start; }
+.t1achd { width:5px; height:5px; border-radius:50%; background:var(--accent); margin-top:4px; flex-shrink:0; }
+
+/* ══════ TEMPLATE 2: MODERN NAVY ══════ */
+.tmpl-2 { width:210mm; min-height:297mm; background:#fff; box-shadow:0 8px 40px rgba(0,0,0,0.22); font-family:'Source Sans 3',sans-serif; color:#1e2a3a; flex-direction:row; }
+.t2left { width:67mm; background:#1e2a3a; color:#e8edf2; padding:26px 17px; display:flex; flex-direction:column; flex-shrink:0; }
+.t2photo { width:78px; height:78px; border-radius:50%; object-fit:cover; border:3px solid #4a90d9; margin:0 auto 12px; }
+.t2name { font-size:1.3em; font-weight:700; color:#fff; text-align:center; line-height:1.2; margin-bottom:3px; }
+.t2hl { font-size:0.64em; color:#4a90d9; text-align:center; letter-spacing:1.2px; text-transform:uppercase; font-weight:700; margin-bottom:14px; }
+.t2div { height:1px; background:#2e3f52; margin:10px 0; }
+.t2st { font-size:0.57em; font-weight:900; letter-spacing:2px; text-transform:uppercase; color:#4a90d9; margin-bottom:7px; padding-bottom:5px; border-bottom:1px solid #2e3f52; }
+.t2ci { display:flex; align-items:flex-start; gap:6px; margin-bottom:6px; font-size:0.69em; color:#aab8c8; line-height:1.4; word-break:break-all; }
+.t2cico { color:#4a90d9; flex-shrink:0; }
+.t2lsec { margin-bottom:13px; }
+.t2edu { margin-bottom:9px; }
+.t2edeg { font-size:0.71em; font-weight:700; color:#e8edf2; line-height:1.3; }
+.t2einst { font-size:0.64em; color:#7a9ab8; }
+.t2emeta { font-size:0.64em; color:#4a90d9; margin-top:1px; }
+.t2ski { font-size:0.69em; color:#aab8c8; margin-bottom:4px; display:flex; gap:6px; align-items:center; }
+.t2skd { width:5px; height:5px; border-radius:50%; background:#4a90d9; flex-shrink:0; }
+.t2right { flex:1; padding:26px 22px; overflow:hidden; }
+.t2str { font-size:0.6em; font-weight:900; letter-spacing:2px; text-transform:uppercase; color:#1e2a3a; border-bottom:2px solid #1e2a3a; padding-bottom:4px; margin-bottom:9px; }
+.t2obj { font-size:0.78em; color:#444; line-height:1.65; font-style:italic; padding:9px 12px; background:#edf2f8; border-left:3px solid #4a90d9; border-radius:0 5px 5px 0; margin-bottom:14px; }
+.t2sec { margin-bottom:14px; }
+.t2ei { margin-bottom:10px; }
+.t2eh { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:1px; }
+.t2er { font-size:0.81em; font-weight:700; color:#1e2a3a; }
+.t2ed { font-size:0.67em; color:#888; }
+.t2ec { font-size:0.7em; color:#4a90d9; font-weight:700; margin-bottom:4px; }
+.t2edesc { font-size:0.72em; color:#444; line-height:1.6; white-space:pre-line; }
+.t2pi { margin-bottom:9px; }
+.t2ph { display:flex; justify-content:space-between; align-items:baseline; }
+.t2pt { font-size:0.8em; font-weight:700; color:#1e2a3a; }
+.t2ptech { font-size:0.65em; color:#888; font-style:italic; }
+.t2pdesc { font-size:0.72em; color:#444; line-height:1.6; white-space:pre-line; }
+.t2ach { font-size:0.71em; color:#444; line-height:1.65; margin-bottom:3px; display:flex; gap:7px; align-items:flex-start; }
+.t2achd { width:5px; height:5px; border-radius:50%; background:#4a90d9; margin-top:4px; flex-shrink:0; }
+
+/* ══════ TEMPLATE 3: MINIMAL PRO ══════ */
+.tmpl-3 { width:210mm; min-height:297mm; background:#fff; box-shadow:0 8px 40px rgba(0,0,0,0.22); font-family:'Libre Baskerville',Georgia,serif; color:#111; padding:36px 44px; flex-direction:column; }
+.t3head { text-align:center; border-bottom:1.5px solid #111; padding-bottom:13px; margin-bottom:14px; }
+.t3pw { width:74px; height:74px; border-radius:50%; overflow:hidden; border:2px solid #111; margin:0 auto 8px; display:none; }
+.t3pw img { width:100%; height:100%; object-fit:cover; }
+.t3name { font-size:1.95em; font-weight:700; letter-spacing:-0.5px; line-height:1; margin-bottom:5px; }
+.t3hl { font-size:0.77em; font-style:italic; color:#555; margin-bottom:8px; }
+.t3ct { display:flex; justify-content:center; flex-wrap:wrap; gap:3px 11px; font-size:0.7em; color:#444; font-family:'Lato',sans-serif; }
+.t3ct .sep { color:#bbb; }
+.t3st { font-size:0.72em; font-weight:800; text-transform:uppercase; letter-spacing:2px; border-bottom:1.5px solid #111; padding-bottom:4px; margin-bottom:9px; font-family:'Lato',sans-serif; }
+.t3sec { margin-bottom:13px; }
+.t3obj { font-size:0.8em; color:#333; line-height:1.65; font-style:italic; margin-bottom:13px; }
+.t3ei { margin-bottom:10px; }
+.t3eh { display:flex; justify-content:space-between; }
+.t3er { font-size:0.82em; font-weight:700; }
+.t3ed { font-size:0.71em; color:#555; font-style:italic; }
+.t3ec { font-size:0.73em; font-style:italic; color:#444; margin-bottom:4px; }
+.t3edesc { font-size:0.74em; color:#333; line-height:1.6; white-space:pre-line; }
+.t3pi { margin-bottom:9px; }
+.t3ph { display:flex; justify-content:space-between; }
+.t3pt { font-size:0.82em; font-weight:700; }
+.t3ptech { font-size:0.69em; font-style:italic; color:#555; }
+.t3pdesc { font-size:0.74em; color:#333; line-height:1.6; white-space:pre-line; }
+.t3etable { width:100%; border-collapse:collapse; font-size:0.73em; font-family:'Lato',sans-serif; }
+.t3etable th { text-align:left; font-weight:800; border-bottom:1px solid #333; padding:4px 0; }
+.t3etable td { padding:4px 0; border-bottom:1px solid #eee; color:#333; }
+.t3etable td:first-child { font-weight:600; color:#111; }
+.t3skrow { font-size:0.77em; color:#333; line-height:1.7; font-family:'Lato',sans-serif; }
+.t3ach { font-size:0.75em; color:#333; line-height:1.65; margin-bottom:3px; display:flex; gap:8px; font-family:'Lato',sans-serif; }
+.t3ach::before { content:'•'; flex-shrink:0; }
+
+/* ══════ TEMPLATE 4: EXECUTIVE DARK ══════ */
+.tmpl-4 { width:210mm; min-height:297mm; background:#13120f; box-shadow:0 8px 40px rgba(0,0,0,0.35); font-family:'Playfair Display',Georgia,serif; color:#e8e4de; flex-direction:column; }
+.t4head { padding:24px 32px 18px; border-bottom:1px solid #2a2825; display:flex; align-items:center; gap:18px; }
+.t4photo { width:74px; height:74px; border-radius:50%; object-fit:cover; border:2px solid var(--accent); flex-shrink:0; }
+.t4ht { flex:1; }
+.t4name { font-size:1.8em; font-weight:700; color:#f5f0e8; line-height:1; margin-bottom:4px; letter-spacing:-0.3px; }
+.t4hl { font-size:0.68em; color:var(--accent); font-family:'Lato',sans-serif; font-weight:700; letter-spacing:2px; text-transform:uppercase; margin-bottom:8px; }
+.t4ct { display:flex; flex-wrap:wrap; gap:3px 13px; font-size:0.67em; font-family:'Lato',sans-serif; color:#7a776f; }
+.t4body { display:grid; grid-template-columns:1fr 62mm; flex:1; }
+.t4left { padding:18px 20px 20px 32px; border-right:1px solid #2a2825; }
+.t4right { padding:18px 24px 20px 18px; }
+.t4st { font-size:0.57em; font-family:'Lato',sans-serif; font-weight:900; letter-spacing:3px; text-transform:uppercase; color:var(--accent); border-bottom:1px solid #2a2825; padding-bottom:5px; margin-bottom:9px; }
+.t4obj { font-size:0.77em; color:#9a9690; line-height:1.65; font-style:italic; margin-bottom:14px; }
+.t4sec { margin-bottom:14px; }
+.t4ei { margin-bottom:11px; }
+.t4eh { display:flex; justify-content:space-between; align-items:baseline; }
+.t4er { font-size:0.81em; font-weight:700; color:#f0ede8; }
+.t4ed { font-size:0.65em; color:#5a5753; font-family:'Lato',sans-serif; }
+.t4ec { font-size:0.69em; color:var(--accent); font-family:'Lato',sans-serif; font-weight:700; margin-bottom:4px; }
+.t4edesc { font-size:0.7em; color:#8a8680; line-height:1.65; white-space:pre-line; font-family:'Lato',sans-serif; }
+.t4pi { margin-bottom:10px; }
+.t4ph { display:flex; justify-content:space-between; align-items:baseline; }
+.t4pt { font-size:0.8em; font-weight:700; color:#f0ede8; }
+.t4ptech { font-size:0.64em; color:#5a5753; font-family:'Lato',sans-serif; font-style:italic; }
+.t4pdesc { font-size:0.7em; color:#8a8680; line-height:1.65; white-space:pre-line; font-family:'Lato',sans-serif; }
+.t4edu { margin-bottom:10px; }
+.t4edeg { font-size:0.73em; font-weight:700; color:#f0ede8; line-height:1.3; }
+.t4einst { font-size:0.65em; color:#7a776f; font-family:'Lato',sans-serif; }
+.t4emeta { font-size:0.64em; color:var(--accent); font-family:'Lato',sans-serif; margin-top:1px; }
+.t4ski { font-size:0.69em; color:#9a9690; font-family:'Lato',sans-serif; margin-bottom:3px; display:flex; gap:6px; align-items:center; }
+.t4skd { width:4px; height:4px; border-radius:50%; background:var(--accent); flex-shrink:0; }
+.t4ach { font-size:0.69em; color:#8a8680; font-family:'Lato',sans-serif; line-height:1.65; margin-bottom:3px; display:flex; gap:6px; align-items:flex-start; }
+.t4achd { width:4px; height:4px; border-radius:50%; background:var(--accent); margin-top:5px; flex-shrink:0; }
+.t4langi { font-size:0.69em; color:#9a9690; font-family:'Lato',sans-serif; margin-bottom:3px; display:flex; gap:6px; align-items:center; }
+.t4divr { height:1px; background:#2a2825; margin:10px 0; }
+
+/* ══════ TEMPLATE 5: CLASSIC SERIF ══════ */
+.tmpl-5 { width:210mm; min-height:297mm; background:#fff; box-shadow:0 8px 40px rgba(0,0,0,0.22); font-family:'Libre Baskerville', serif; color:#111; padding:36px 44px; flex-direction:column; }
+.t5head { text-align:center; margin-bottom:15px; position: relative; }
+.t5photo { width:80px; height:80px; border-radius:50%; object-fit:cover; border:1px solid #ccc; margin:0 auto 10px; }
+.t5name { font-size:2em; font-weight:700; margin-bottom:6px; }
+.t5hl { font-size:0.85em; color:#555; margin-bottom:8px; font-family:'DM Sans',sans-serif; }
+.t5ct { font-size:0.75em; color:#444; font-family:'DM Sans',sans-serif; }
+.t5ct span { margin:0 4px; }
+.t5st { font-size:1.1em; font-weight:700; text-align:center; padding-bottom:5px; margin:15px 0 10px; border-bottom: 1px solid #111; }
+.t5sec { margin-bottom:15px; }
+.t5obj { font-size:0.8em; line-height:1.6; font-family:'DM Sans',sans-serif; }
+.t5ei { margin-bottom:12px; font-family:'DM Sans',sans-serif; }
+.t5eh { display:flex; justify-content:space-between; align-items:baseline; }
+.t5er { font-size:0.9em; font-weight:700; color:#111; }
+.t5ed { font-size:0.8em; color:#444; }
+.t5ec { font-size:0.85em; font-style:italic; color:#333; margin-bottom:4px; font-weight:600; }
+.t5edesc { font-size:0.8em; line-height:1.6; white-space:pre-line; color:#333; }
+.t5skrow { font-size:0.8em; font-family:'DM Sans',sans-serif; text-align:center; }
+.t5ach { font-size:0.8em; font-family:'DM Sans',sans-serif; line-height:1.6; white-space:pre-line; }
+
+/* ══════ TEMPLATE 6: MODERN BLUE ══════ */
+.tmpl-6 { width:210mm; min-height:297mm; background:#fff; box-shadow:0 8px 40px rgba(0,0,0,0.22); font-family:'Source Sans 3', sans-serif; color:#111; padding:36px 44px; flex-direction:column; }
+.t6head { display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #2a2826; padding-bottom:15px; margin-bottom:15px; }
+.t6hl-wrap { display:flex; align-items:center; gap:15px; flex:1; }
+.t6photo { width:70px; height:70px; border-radius:50%; object-fit:cover; border:2px solid #174a82; }
+.t6name { font-size:2.2em; font-weight:700; color:#111; margin-bottom:4px; line-height:1; }
+.t6hl { font-size:0.9em; color:#174a82; font-weight:600; }
+.t6h-right { border-left:1px solid #ccc; padding-left:15px; display:flex; flex-direction:column; gap:4px; font-size:0.75em; color:#333; }
+.t6ci { display:flex; gap:6px; align-items:center; }
+.t6st { font-size:0.9em; font-weight:700; text-transform:uppercase; color:#111; border-bottom:1px solid #111; padding-bottom:4px; margin:15px 0 10px; }
+.t6sec { margin-bottom:15px; }
+.t6obj { font-size:0.8em; line-height:1.6; }
+.t6ei { margin-bottom:12px; }
+.t6eh { display:flex; justify-content:space-between; align-items:baseline; }
+.t6er { font-size:0.9em; font-weight:700; color:#174a82; } /* Blue job title */
+.t6ed { font-size:0.75em; color:#555; }
+.t6ec { font-size:0.85em; font-weight:600; color:#111; margin-bottom:4px; }
+.t6edesc { font-size:0.8em; line-height:1.6; white-space:pre-line; color:#333; }
+.t6skrow { font-size:0.8em; line-height:1.6; }
+.t6ach { font-size:0.8em; line-height:1.6; white-space:pre-line; }
+
+/* Toast notification */
+.toast { position: fixed; bottom: 24px; right: 24px; background: #1a1917; color: #f0ede8; padding: 12px 20px; border-radius: 10px; font-family: 'DM Sans', sans-serif; font-size: 0.84em; font-weight: 600; z-index: 9999; transform: translateY(80px); opacity: 0; transition: all 0.3s cubic-bezier(0.34,1.56,0.64,1); pointer-events: none; display: flex; align-items: center; gap: 8px; box-shadow: 0 8px 30px rgba(0,0,0,0.35); }
+.toast.show { transform: translateY(0); opacity: 1; }
+.toast.success { border-left: 3px solid var(--green); }
+.toast.error { border-left: 3px solid #e05555; }
+
+/* ══════ RESPONSIVE ADJUSTMENTS ══════ */
+@media (max-width: 900px) {
+  /* Switched to native full-page scrolling to guarantee visibility */
+  body { display: block; height: auto; }
+  .main { flex-direction: column; display: block; height: auto; }
+  .form-panel { width: 100%; display: block; height: auto; border-right: none; overflow: visible; border-bottom: 2px solid var(--border); }
+  .step-content { min-height: auto; }
+  .preview-panel { width: 100%; display: block; height: auto; overflow: visible; padding-bottom: 40px; }
+  .top-step { padding: 0 10px; font-size: 0.65em; }
+}
+@media (max-width: 500px) {
+  .topbar-steps { display: none; }
+  .topbar { padding: 0 15px; }
+  .tmpl-btn { min-width: 75px; padding: 6px; }
+  .t6head { flex-direction: column; text-align: center; gap: 15px; border-bottom: none; }
+  .t6hl-wrap { flex-direction: column; }
+  .t6h-right { border-left: none; padding-left: 0; border-top: 1px solid #ccc; padding-top: 15px; align-items: center; }
+}
+
+@media print {
+  * { -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
+  body { background:white; overflow:visible; }
+  .topbar,.progress-bar,.form-panel,.tmpl-bar { display:none !important; }
+  .main { height:auto; overflow:visible; display: block; }
+  .preview-panel { background:white; padding:0; display:block; overflow:visible; height: auto; }
+  .resume-wrap { margin:0; }
+  .tmpl-1,.tmpl-2,.tmpl-3,.tmpl-4,.tmpl-5,.tmpl-6 { box-shadow:none; width:100%; }
+  .tmpl-1.vis,.tmpl-2.vis,.tmpl-3.vis,.tmpl-4.vis,.tmpl-5.vis,.tmpl-6.vis { display:flex !important; }
+  .sec-hidden-on-resume { display:none !important; }
+}
+</style>
+</head>
+<body>
+
+<div class="export-overlay" id="exportOverlay">
+  <div class="export-spinner"></div>
+  <p id="exportMsg">Generating your resume PDF…</p>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="topbar">
+  <div class="logo">Resume<span class="dot">F</span>orge<span class="logo-badge">ATS</span></div>
+  <div class="topbar-steps">
+    <div class="top-step active" id="tab1" onclick="goToStep(1)"><div class="sn">1</div>Personal</div>
+    <div class="top-step" id="tab2" onclick="goToStep(2)"><div class="sn">2</div>Academics</div>
+    <div class="top-step" id="tab3" onclick="goToStep(3)"><div class="sn">3</div>Experience</div>
+  </div>
+  <div class="topbar-right">
+    <button class="btn-export-top" id="topExportBtn" onclick="exportPDF()">⬇ Download PDF</button>
+  </div>
+</div>
+<div class="progress-bar"><div class="progress-fill" id="progress" style="width:33%"></div></div>
+
+<div class="main">
+  <div class="form-panel">
+
+    <div class="step-content active" id="step1">
+      <div class="step-header">
+        <div class="step-label">Step 1 of 3</div>
+        <div class="step-title">Personal Details</div>
+        <div class="step-sub">Your identity & contact info — first impressions matter.</div>
+      </div>
+      <div class="step-body">
+        <div class="field">
+          <label>Professional Photo</label>
+          <div class="photo-box">
+            <input type="file" id="photoInput" accept="image/*" onchange="handlePhoto(event)">
+            <img id="photoThumb" class="photo-thumb">
+            <div class="photo-icon" id="uploadIcon">📷</div>
+            <div class="photo-text" id="uploadText"><strong>Click to upload photo</strong><br>Square headshot recommended</div>
+          </div>
+        </div>
+        <div class="field"><label>Full Name</label><input type="text" id="f_name" placeholder="e.g. Shubham Kumar" oninput="syncAll()"></div>
+        <div class="field"><label>Professional Headline / Target Role</label><input type="text" id="f_headline" placeholder="Aspiring Software Engineer" oninput="syncAll()"></div>
+        <div class="row2">
+          <div class="field"><label>Email</label><input type="email" id="f_email" placeholder="you@email.com" oninput="syncAll()"></div>
+          <div class="field"><label>Phone</label><input type="text" id="f_phone" placeholder="+91 9876543210" oninput="syncAll()"></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label>LinkedIn</label><input type="text" id="f_linkedin" placeholder="linkedin.com/in/you" oninput="syncAll()"></div>
+          <div class="field"><label>GitHub / Portfolio</label><input type="text" id="f_portfolio" placeholder="github.com/you" oninput="syncAll()"></div>
+        </div>
+        <div class="field"><label>Location (City, State)</label><input type="text" id="f_location" placeholder="Mumbai, Maharashtra" oninput="syncAll()"></div>
+
+        <div class="sec-toggle" id="toggle_objective">
+          <div class="sec-toggle-left"><span>📋</span> Career Objective</div>
+          <div class="sec-toggle-right">
+            <button class="toggle-eye" id="eye_objective" onclick="toggleSection('objective',this)">👁 Shown</button>
+            <span class="sec-chevron">▼</span>
+          </div>
+        </div>
+        <div class="sec-body" id="body_objective">
+          <div class="field"><textarea id="f_objective" placeholder="A motivated CS student seeking to leverage strong programming and problem-solving skills..." oninput="syncAll()" style="min-height:90px"></textarea></div>
+        </div>
+      </div>
+      <div class="step-nav"><button class="btn-next" onclick="goToStep(2)">Next: Academics →</button></div>
+    </div>
+
+    <div class="step-content" id="step2">
+      <div class="step-header">
+        <div class="step-label">Step 2 of 3</div>
+        <div class="step-title">Education</div>
+        <div class="step-sub">Academic qualifications — ATS heavily parses this section.</div>
+      </div>
+      <div class="step-body">
+        <div class="sec-toggle"><div class="sec-toggle-left"><span>🎓</span> B.Tech / Graduation</div><div class="sec-toggle-right"><span class="sec-chevron">▼</span></div></div>
+        <div class="sec-body">
+          <div class="field"><label>Degree & Branch</label><input type="text" id="f_btech_deg" placeholder="B.Tech Computer Science & Engineering" oninput="syncAll()"></div>
+          <div class="field"><label>University / College</label><input type="text" id="f_btech_college" placeholder="XYZ Institute of Technology, Pune" oninput="syncAll()"></div>
+          <div class="row2">
+            <div class="field"><label>Passing Year</label><input type="text" id="f_btech_year" placeholder="2026" oninput="syncAll()"></div>
+            <div class="field"><label>CGPA / %</label><input type="text" id="f_btech_score" placeholder="8.5 CGPA" oninput="syncAll()"></div>
+          </div>
+        </div>
+
+        <div class="sec-toggle"><div class="sec-toggle-left"><span>📚</span> 12th (HSC)</div><div class="sec-toggle-right"><span class="sec-chevron">▼</span></div></div>
+        <div class="sec-body">
+          <div class="field"><label>School / College & Board</label><input type="text" id="f_12_school" placeholder="ABC Junior College, Maharashtra State Board" oninput="syncAll()"></div>
+          <div class="row2">
+            <div class="field"><label>Passing Year</label><input type="text" id="f_12_year" placeholder="2022" oninput="syncAll()"></div>
+            <div class="field"><label>Percentage</label><input type="text" id="f_12_score" placeholder="87.40%" oninput="syncAll()"></div>
+          </div>
+        </div>
+
+        <div class="sec-toggle"><div class="sec-toggle-left"><span>📖</span> 10th (SSC)</div><div class="sec-toggle-right"><span class="sec-chevron">▼</span></div></div>
+        <div class="sec-body">
+          <div class="field"><label>School & Board</label><input type="text" id="f_10_school" placeholder="XYZ High School, CBSE" oninput="syncAll()"></div>
+          <div class="row2">
+            <div class="field"><label>Passing Year</label><input type="text" id="f_10_year" placeholder="2020" oninput="syncAll()"></div>
+            <div class="field"><label>Percentage</label><input type="text" id="f_10_score" placeholder="92.0%" oninput="syncAll()"></div>
+          </div>
+        </div>
+
+        <div class="sec-toggle" id="toggle_achievements">
+          <div class="sec-toggle-left"><span>🏆</span> Achievements & Certs</div>
+          <div class="sec-toggle-right">
+            <button class="toggle-eye" id="eye_achievements" onclick="toggleSection('achievements',this)">👁 Shown</button>
+            <span class="sec-chevron">▼</span>
+          </div>
+        </div>
+        <div class="sec-body" id="body_achievements">
+          <div class="field"><label>One per line (use • bullets)</label>
+            <textarea id="f_achievements" placeholder="• AWS Cloud Practitioner Certified (2024)&#10;• Secured AIR 1200 in JEE Mains 2022&#10;• Winner — Smart India Hackathon 2024" oninput="syncAll()"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="step-nav">
+        <button class="btn-back" onclick="goToStep(1)">← Back</button>
+        <button class="btn-next" onclick="goToStep(3)">Next: Experience →</button>
+      </div>
+    </div>
+
+    <div class="step-content" id="step3">
+      <div class="step-header">
+        <div class="step-label">Step 3 of 3</div>
+        <div class="step-title">Experience & Skills</div>
+        <div class="step-sub">Show what you've built. Add or remove sections freely.</div>
+      </div>
+      <div class="step-body">
+        <div class="sec-toggle" id="toggle_experience">
+          <div class="sec-toggle-left"><span>💼</span> Internship / Experience</div>
+          <div class="sec-toggle-right">
+            <button class="toggle-eye" id="eye_experience" onclick="toggleSection('experience',this)">👁 Shown</button>
+            <span class="sec-chevron">▼</span>
+          </div>
+        </div>
+        <div class="sec-body" id="body_experience">
+          <div id="exp_entries"></div>
+          <button class="btn-add-entry" onclick="addExp()">＋ Add Another Experience</button>
+        </div>
+
+        <div class="sec-toggle" id="toggle_projects">
+          <div class="sec-toggle-left"><span>🚀</span> Projects</div>
+          <div class="sec-toggle-right">
+            <button class="toggle-eye" id="eye_projects" onclick="toggleSection('projects',this)">👁 Shown</button>
+            <span class="sec-chevron">▼</span>
+          </div>
+        </div>
+        <div class="sec-body" id="body_projects">
+          <div id="proj_entries"></div>
+          <button class="btn-add-entry" onclick="addProj()">＋ Add Another Project</button>
+        </div>
+
+        <div class="sec-toggle" id="toggle_skills">
+          <div class="sec-toggle-left"><span>⚡</span> Technical Skills</div>
+          <div class="sec-toggle-right">
+            <button class="toggle-eye" id="eye_skills" onclick="toggleSection('skills',this)">👁 Shown</button>
+            <span class="sec-chevron">▼</span>
+          </div>
+        </div>
+        <div class="sec-body" id="body_skills">
+          <div class="field"><label>Skills (comma separated)</label>
+            <textarea id="f_skills" placeholder="C++, Python, JavaScript, React.js, Node.js, MySQL, MongoDB, Git, Linux" oninput="syncAll()" style="min-height:70px"></textarea>
+          </div>
+        </div>
+
+        <div class="sec-toggle" id="toggle_languages">
+          <div class="sec-toggle-left"><span>🌍</span> Languages Known</div>
+          <div class="sec-toggle-right">
+            <button class="toggle-eye" id="eye_languages" onclick="toggleSection('languages',this)">👁 Shown</button>
+            <span class="sec-chevron">▼</span>
+          </div>
+        </div>
+        <div class="sec-body" id="body_languages">
+          <div class="field"><label>Languages (comma separated)</label>
+            <input type="text" id="f_langs" placeholder="English (Fluent), Hindi (Native), Marathi (Conversational)" oninput="syncAll()">
+          </div>
+        </div>
+      </div>
+      <div class="step-nav">
+        <button class="btn-back" onclick="goToStep(2)">← Back</button>
+        <button class="btn-nav-export" id="navExportBtn" onclick="exportPDF()">⬇ Download PDF</button>
+      </div>
+    </div>
+
+  </div><div class="preview-panel">
+    <div class="tmpl-bar">
+      <button class="tmpl-btn selected" onclick="selectTemplate(1)">
+        <div class="tmpl-preview"><div class="tp1"><div class="ph"></div><div class="pb"><div class="pl"></div><div class="pr"><div class="ln" style="background:var(--accent);width:70%"></div><div class="ln" style="background:#ddd;width:90%"></div><div class="ln" style="background:#ddd;width:75%"></div><div class="ln" style="background:#1a1917;width:50%"></div><div class="ln" style="background:#ddd;width:85%"></div></div></div></div></div>
+        <div class="tmpl-name">Classic</div><div class="tmpl-tag">✓ ATS Optimized</div>
+      </button>
+      <button class="tmpl-btn" onclick="selectTemplate(2)">
+        <div class="tmpl-preview"><div class="tp2"><div class="pl2"></div><div class="pr2"><div class="ln" style="background:#2c3e50;width:70%"></div><div class="ln" style="background:#ddd;width:90%"></div><div class="ln" style="background:#ddd;width:80%"></div><div class="ln" style="background:#2c3e50;width:45%"></div><div class="ln" style="background:#ddd;width:85%"></div></div></div></div>
+        <div class="tmpl-name">Modern Navy</div><div class="tmpl-tag">✓ ATS Friendly</div>
+      </button>
+      <button class="tmpl-btn" onclick="selectTemplate(3)">
+        <div class="tmpl-preview"><div class="tp3"><div class="ph3"><div class="ln" style="background:#333;width:55%;height:3px"></div><div class="ln" style="background:#888;width:38%"></div></div><div class="ln" style="background:#111;width:42%;margin-bottom:2px"></div><div class="ln" style="background:#ddd;width:90%"></div><div class="ln" style="background:#ddd;width:75%"></div><div class="ln" style="background:#111;width:38%"></div><div class="ln" style="background:#ddd;width:85%"></div></div></div>
+        <div class="tmpl-name">Minimal Pro</div><div class="tmpl-tag">✓ Best ATS Score</div>
+      </button>
+      <button class="tmpl-btn" onclick="selectTemplate(4)">
+        <div class="tmpl-preview"><div class="tp4"><div class="ph4"></div><div class="pb4"><div class="pb4l"><div class="ln" style="background:#c8502a;width:80%"></div><div class="ln" style="background:#3a3835;width:95%"></div><div class="ln" style="background:#3a3835;width:80%"></div></div><div class="pb4r"><div class="ln" style="background:#c8502a;width:80%"></div><div class="ln" style="background:#3a3835;width:90%"></div><div class="ln" style="background:#3a3835;width:70%"></div></div></div></div></div>
+        <div class="tmpl-name">Executive</div><div class="tmpl-tag">✓ Premium Dark</div>
+      </button>
+      
+      <button class="tmpl-btn" onclick="selectTemplate(5)">
+        <div class="tmpl-preview"><div class="tp5"><div class="ph5"></div><div class="ln c" style="width:80%;background:#333"></div><div class="ln c" style="width:60%;background:#888"></div><div class="ln c" style="width:90%;background:#ddd;margin-top:4px"></div><div class="ln c" style="width:85%;background:#ddd"></div></div></div>
+        <div class="tmpl-name">Classic Serif</div><div class="tmpl-tag">✓ Elegant</div>
+      </button>
+      <button class="tmpl-btn" onclick="selectTemplate(6)">
+        <div class="tmpl-preview"><div class="tp6"><div class="ph6"><div class="ph6l"><div class="ln" style="width:70%;background:#174a82"></div><div class="ln" style="width:50%;background:#333;margin-top:2px"></div></div><div class="ph6r"><div class="ln" style="width:60%;background:#888"></div><div class="ln" style="width:50%;background:#888"></div></div></div><div class="ln" style="width:90%;background:#ddd"></div><div class="ln" style="width:80%;background:#ddd;margin-top:1px"></div></div></div>
+        <div class="tmpl-name">Modern Blue</div><div class="tmpl-tag">✓ Professional</div>
+      </button>
+    </div>
+
+    <div class="resume-wrap" id="resumeWrap">
+
+      <div class="resume-template tmpl-1 vis" id="tmpl1">
+        <div class="t1h">
+          <img class="t1photo rphoto" id="t1_photo">
+          <div class="t1ht">
+            <div class="t1name" id="t1_name">Your Full Name</div>
+            <div class="t1hl" id="t1_headline">Professional Headline</div>
+            <div class="t1ct">
+              <span>✉ <span id="t1_email">email@example.com</span></span>
+              <span>📞 <span id="t1_phone">+91 0000000000</span></span>
+              <span>in <span id="t1_linkedin">linkedin.com/in/you</span></span>
+              <span>⌨ <span id="t1_portfolio">github.com/you</span></span>
+              <span>📍 <span id="t1_location">City, State</span></span>
+            </div>
+          </div>
+        </div>
+        <div class="t1body">
+          <div class="t1left">
+            <div class="t1lsec"><div class="t1stl">Education</div>
+              <div class="t1edu"><div class="t1edeg" id="t1_btech_deg">B.Tech CSE</div><div class="t1einst" id="t1_btech_college">XYZ University</div><div class="t1emeta" id="t1_btech_meta">2026 · 8.0 CGPA</div></div>
+              <div class="t1edu"><div class="t1edeg">12th (HSC)</div><div class="t1einst" id="t1_12_school">ABC College</div><div class="t1emeta" id="t1_12_meta">2022 · 85%</div></div>
+              <div class="t1edu"><div class="t1edeg">10th (SSC)</div><div class="t1einst" id="t1_10_school">XYZ School</div><div class="t1emeta" id="t1_10_meta">2020 · 90%</div></div>
+            </div>
+            <div class="t1lsec" id="t1_skills_section"><div class="t1stl">Technical Skills</div><div id="t1_skills"><div class="t1sk"><span class="t1skd"></span>Add skills →</div></div></div>
+            <div class="t1lsec" id="t1_langs_section"><div class="t1stl">Languages</div><div id="t1_langs"><div class="t1lang">English · Hindi</div></div></div>
+          </div>
+          <div class="t1right">
+            <div class="t1obj" id="t1_objective">Write a compelling career objective.</div>
+            <div class="t1sec" id="t1_exp_section"><div class="t1str">Experience &amp; Internships</div><div id="t1_exp_list"></div></div>
+            <div class="t1sec" id="t1_proj_section"><div class="t1str">Key Projects</div><div id="t1_proj_list"></div></div>
+            <div class="t1sec" id="t1_achieve_section"><div class="t1str">Achievements &amp; Certifications</div><div id="t1_achievements"><div class="t1ach"><span class="t1achd"></span>Achievements appear here.</div></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="resume-template tmpl-2" id="tmpl2">
+        <div class="t2left">
+          <img class="t2photo rphoto" id="t2_photo">
+          <div class="t2name" id="t2_name">Your Full Name</div>
+          <div class="t2hl" id="t2_headline">Professional Headline</div>
+          <div class="t2div"></div>
+          <div class="t2lsec"><div class="t2st">Contact</div>
+            <div class="t2ci"><span class="t2cico">✉</span><span id="t2_email">email@example.com</span></div>
+            <div class="t2ci"><span class="t2cico">📞</span><span id="t2_phone">+91 0000000000</span></div>
+            <div class="t2ci"><span class="t2cico">in</span><span id="t2_linkedin">linkedin.com/in/you</span></div>
+            <div class="t2ci"><span class="t2cico">⌨</span><span id="t2_portfolio">github.com/you</span></div>
+            <div class="t2ci"><span class="t2cico">📍</span><span id="t2_location">City, State</span></div>
+          </div>
+          <div class="t2div"></div>
+          <div class="t2lsec"><div class="t2st">Education</div>
+            <div class="t2edu"><div class="t2edeg" id="t2_btech_deg">B.Tech CSE</div><div class="t2einst" id="t2_btech_college">XYZ University</div><div class="t2emeta" id="t2_btech_meta">2026 · 8.0 CGPA</div></div>
+            <div class="t2edu"><div class="t2edeg">12th (HSC)</div><div class="t2einst" id="t2_12_school">ABC College</div><div class="t2emeta" id="t2_12_meta">2022 · 85%</div></div>
+            <div class="t2edu"><div class="t2edeg">10th (SSC)</div><div class="t2einst" id="t2_10_school">XYZ School</div><div class="t2emeta" id="t2_10_meta">2020 · 90%</div></div>
+          </div>
+          <div class="t2div"></div>
+          <div class="t2lsec" id="t2_skills_lsec"><div class="t2st">Technical Skills</div><div id="t2_skills"><div class="t2ski"><span class="t2skd"></span>Add skills →</div></div></div>
+          <div class="t2div"></div>
+          <div class="t2lsec" id="t2_langs_lsec"><div class="t2st">Languages</div><div id="t2_langs"><div class="t2ski"><span class="t2skd"></span>English, Hindi</div></div></div>
+        </div>
+        <div class="t2right">
+          <div class="t2obj" id="t2_objective">Write a compelling career objective.</div>
+          <div class="t2sec" id="t2_exp_section"><div class="t2str">Experience &amp; Internships</div><div id="t2_exp_list"></div></div>
+          <div class="t2sec" id="t2_proj_section"><div class="t2str">Key Projects</div><div id="t2_proj_list"></div></div>
+          <div class="t2sec" id="t2_achieve_section"><div class="t2str">Achievements &amp; Certifications</div><div id="t2_achievements"><div class="t2ach"><span class="t2achd"></span>Achievements here.</div></div></div>
+        </div>
+      </div>
+
+      <div class="resume-template tmpl-3" id="tmpl3">
+        <div class="t3head">
+          <div class="t3pw" id="t3_pw"><img id="t3_photo" src="" alt=""></div>
+          <div class="t3name" id="t3_name">Your Full Name</div>
+          <div class="t3hl" id="t3_headline">Professional Headline</div>
+          <div class="t3ct">
+            <span id="t3_email">email@example.com</span><span class="sep">|</span>
+            <span id="t3_phone">+91 0000000000</span><span class="sep">|</span>
+            <span id="t3_linkedin">linkedin.com/in/you</span><span class="sep">|</span>
+            <span id="t3_portfolio">github.com/you</span><span class="sep">|</span>
+            <span id="t3_location">City, State</span>
+          </div>
+        </div>
+        <div class="t3sec"><div class="t3obj" id="t3_objective">Write a compelling career objective.</div></div>
+        <div class="t3sec" id="t3_exp_section"><div class="t3st">Experience &amp; Internships</div><div id="t3_exp_list"></div></div>
+        <div class="t3sec" id="t3_proj_section"><div class="t3st">Key Projects</div><div id="t3_proj_list"></div></div>
+        <div class="t3sec">
+          <div class="t3st">Education</div>
+          <table class="t3etable"><thead><tr><th>Qualification &amp; Institution</th><th>Year</th><th>Score</th></tr></thead>
+          <tbody>
+            <tr><td id="t3_btech_full">B.Tech CSE — XYZ University</td><td id="t3_btech_year">2026</td><td id="t3_btech_score">8.0 CGPA</td></tr>
+            <tr><td id="t3_12_full">12th (HSC) — ABC College</td><td id="t3_12_year">2022</td><td id="t3_12_score">85%</td></tr>
+            <tr><td id="t3_10_full">10th (SSC) — XYZ School</td><td id="t3_10_year">2020</td><td id="t3_10_score">90%</td></tr>
+          </tbody></table>
+        </div>
+        <div class="t3sec" id="t3_skills_sec"><div class="t3st">Technical Skills</div><div class="t3skrow" id="t3_skills">Add your skills →</div></div>
+        <div class="t3sec" id="t3_achieve_section"><div class="t3st">Achievements &amp; Certifications</div><div id="t3_achievements"><div class="t3ach">Your achievements appear here.</div></div></div>
+        <div class="t3sec" id="t3_langs_sec"><div class="t3st">Languages Known</div><div class="t3skrow" id="t3_langs">English, Hindi</div></div>
+      </div>
+
+      <div class="resume-template tmpl-4" id="tmpl4">
+        <div class="t4head">
+          <img class="t4photo rphoto" id="t4_photo">
+          <div class="t4ht">
+            <div class="t4name" id="t4_name">Your Full Name</div>
+            <div class="t4hl" id="t4_headline">Professional Headline</div>
+            <div class="t4ct">
+              <span id="t4_email">email@example.com</span> ·
+              <span id="t4_phone">+91 0000000000</span> ·
+              <span id="t4_linkedin">linkedin.com/in/you</span> ·
+              <span id="t4_portfolio">github.com/you</span> ·
+              <span id="t4_location">City, State</span>
+            </div>
+          </div>
+        </div>
+        <div class="t4body">
+          <div class="t4left">
+            <div class="t4obj" id="t4_objective">Write a compelling career objective.</div>
+            <div class="t4sec" id="t4_exp_section"><div class="t4st">Experience &amp; Internships</div><div id="t4_exp_list"></div></div>
+            <div class="t4sec" id="t4_proj_section"><div class="t4st">Key Projects</div><div id="t4_proj_list"></div></div>
+          </div>
+          <div class="t4right">
+            <div class="t4sec"><div class="t4st">Education</div>
+              <div class="t4edu"><div class="t4edeg" id="t4_btech_deg">B.Tech CSE</div><div class="t4einst" id="t4_btech_college">XYZ University</div><div class="t4emeta" id="t4_btech_meta">2026 · 8.0 CGPA</div></div>
+              <div class="t4edu"><div class="t4edeg">12th (HSC)</div><div class="t4einst" id="t4_12_school">ABC College</div><div class="t4emeta" id="t4_12_meta">2022 · 85%</div></div>
+              <div class="t4edu"><div class="t4edeg">10th (SSC)</div><div class="t4einst" id="t4_10_school">XYZ School</div><div class="t4emeta" id="t4_10_meta">2020 · 90%</div></div>
+            </div>
+            <div class="t4divr"></div>
+            <div class="t4sec" id="t4_skills_sec"><div class="t4st">Technical Skills</div><div id="t4_skills"><div class="t4ski"><span class="t4skd"></span>Add skills →</div></div></div>
+            <div class="t4divr"></div>
+            <div class="t4sec" id="t4_langs_sec"><div class="t4st">Languages</div><div id="t4_langs"><div class="t4langi"><span class="t4skd"></span>English, Hindi</div></div></div>
+            <div class="t4divr"></div>
+            <div class="t4sec" id="t4_achieve_section"><div class="t4st">Achievements</div><div id="t4_achievements"><div class="t4ach"><span class="t4achd"></span>Achievements here.</div></div></div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="resume-template tmpl-5" id="tmpl5">
+        <div class="t5head">
+          <img class="t5photo rphoto" id="t5_photo">
+          <div class="t5name" id="t5_name">Your Full Name</div>
+          <div class="t5hl" id="t5_headline">Professional Headline</div>
+          <div class="t5ct">
+            <span id="t5_email">email@example.com</span> •
+            <span id="t5_linkedin">linkedin.com/in/you</span> •
+            <span id="t5_location">City, State</span>
+          </div>
+        </div>
+        <div class="t5sec" id="t5_objective_section">
+          <div class="t5st">Summary</div>
+          <div class="t5obj" id="t5_objective">Write a compelling career objective.</div>
+        </div>
+        <div class="t5sec" id="t5_exp_section">
+          <div class="t5st">Experience</div>
+          <div id="t5_exp_list"></div>
+        </div>
+        <div class="t5sec" id="t5_proj_section">
+          <div class="t5st">Projects</div>
+          <div id="t5_proj_list"></div>
+        </div>
+        <div class="t5sec" id="t5_skills_sec">
+          <div class="t5st">Skills</div>
+          <div class="t5skrow" id="t5_skills">Add your skills →</div>
+        </div>
+        <div class="t5sec" id="t5_edu_sec">
+          <div class="t5st">Education</div>
+          <div class="t5ei">
+            <div class="t5eh"><span class="t5er" id="t5_btech_college">XYZ University</span><span class="t5ed" id="t5_btech_meta">2026 · 8.0 CGPA</span></div>
+            <div class="t5ec" id="t5_btech_deg">B.Tech CSE</div>
+          </div>
+          <div class="t5ei">
+            <div class="t5eh"><span class="t5er" id="t5_12_school">ABC College</span><span class="t5ed" id="t5_12_meta">2022 · 85%</span></div>
+            <div class="t5ec">12th (HSC)</div>
+          </div>
+          <div class="t5ei">
+            <div class="t5eh"><span class="t5er" id="t5_10_school">XYZ School</span><span class="t5ed" id="t5_10_meta">2020 · 90%</span></div>
+            <div class="t5ec">10th (SSC)</div>
+          </div>
+        </div>
+        <div class="t5sec" id="t5_achieve_section">
+          <div class="t5st">Key Achievements</div>
+          <div id="t5_achievements" class="t5ach"></div>
+        </div>
+      </div>
+
+      <div class="resume-template tmpl-6" id="tmpl6">
+        <div class="t6head">
+          <div class="t6hl-wrap">
+            <img class="t6photo rphoto" id="t6_photo">
+            <div>
+              <div class="t6name" id="t6_name">Your Full Name</div>
+              <div class="t6hl" id="t6_headline">Professional Headline</div>
+            </div>
+          </div>
+          <div class="t6h-right">
+            <div class="t6ci">✉ <span id="t6_email">email@example.com</span></div>
+            <div class="t6ci">📞 <span id="t6_phone">+91 0000000000</span></div>
+            <div class="t6ci">in <span id="t6_linkedin">linkedin.com/in/you</span></div>
+            <div class="t6ci">📍 <span id="t6_location">City, State</span></div>
+          </div>
+        </div>
+        <div class="t6sec" id="t6_objective_section">
+          <div class="t6st">SUMMARY</div>
+          <div class="t6obj" id="t6_objective">Write a compelling career objective.</div>
+        </div>
+        <div class="t6sec" id="t6_skills_sec">
+          <div class="t6st">SKILLS</div>
+          <div class="t6skrow" id="t6_skills">Add your skills →</div>
+        </div>
+        <div class="t6sec" id="t6_exp_section">
+          <div class="t6st">PROFESSIONAL EXPERIENCE</div>
+          <div id="t6_exp_list"></div>
+        </div>
+        <div class="t6sec" id="t6_proj_section">
+          <div class="t6st">PROJECT EXPERIENCE</div>
+          <div id="t6_proj_list"></div>
+        </div>
+        <div class="t6sec" id="t6_edu_sec">
+          <div class="t6st">EDUCATION</div>
+          <div class="t6ei">
+            <div class="t6eh"><span class="t6er" id="t6_btech_deg">B.Tech CSE</span><span class="t6ed" id="t6_btech_meta">2026</span></div>
+            <div class="t6ec" id="t6_btech_college">XYZ University</div>
+          </div>
+          <div class="t6ei">
+            <div class="t6eh"><span class="t6er">12th (HSC)</span><span class="t6ed" id="t6_12_meta">2022</span></div>
+            <div class="t6ec" id="t6_12_school">ABC College</div>
+          </div>
+          <div class="t6ei">
+            <div class="t6eh"><span class="t6er">10th (SSC)</span><span class="t6ed" id="t6_10_meta">2020</span></div>
+            <div class="t6ec" id="t6_10_school">XYZ School</div>
+          </div>
+        </div>
+        <div class="t6sec" id="t6_achieve_section">
+          <div class="t6st">ACHIEVEMENTS</div>
+          <div id="t6_achievements" class="t6ach"></div>
+        </div>
+      </div>
+
+    </div></div></div><script>
+/* ═══ STATE ═══ */
+let currentStep = 1, currentTemplate = 1;
+const sectionState = { objective:true, experience:true, projects:true, achievements:true, skills:true, languages:true };
+let projects = [{title:'',tech:'',desc:''},{title:'',tech:'',desc:''}];
+let experiences = [{role:'',company:'',start:'',end:'',desc:''}];
+
+/* ═══ TOAST ═══ */
+function showToast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = (type === 'success' ? '✓ ' : '✕ ') + msg;
+  t.className = 'toast ' + type + ' show';
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+/* ═══ STEP NAV ═══ */
+function goToStep(n) {
+  document.getElementById('step'+currentStep).classList.remove('active');
+  const oldTab = document.getElementById('tab'+currentStep);
+  oldTab.classList.remove('active');
+  if(n > currentStep) oldTab.classList.add('done');
+  currentStep = n;
+  document.getElementById('step'+n).classList.add('active');
+  ['tab1','tab2','tab3'].forEach((id,i)=>{
+    const el=document.getElementById(id); el.classList.remove('active','done');
+    if(i+1<n) el.classList.add('done'); else if(i+1===n) el.classList.add('active');
+  });
+  document.getElementById('progress').style.width=(n/3*100)+'%';
+}
+
+/* ═══ TEMPLATE SELECT ═══ */
+function selectTemplate(n) {
+  currentTemplate=n;
+  document.querySelectorAll('.tmpl-btn').forEach((b,i)=>b.classList.toggle('selected',i+1===n));
+  // Updated loop to include templates 5 and 6
+  [1,2,3,4,5,6].forEach(i=>{ const el=document.getElementById('tmpl'+i); if(el) el.classList.toggle('vis',i===n); });
+}
+
+/* ═══ HELPERS ═══ */
+const v=id=>{const el=document.getElementById(id);return el?el.value.trim():''};
+const set=(id,val,fb='')=>{const el=document.getElementById(id);if(el)el.textContent=val||fb};
+const setH=(id,html)=>{const el=document.getElementById(id);if(el)el.innerHTML=html};
+const hide=(id,val)=>{const el=document.getElementById(id);if(el)el.classList.toggle('sec-hidden-on-resume',!val)};
+
+/* ═══ COLLAPSIBLE TOGGLES ═══ */
+document.addEventListener('DOMContentLoaded', ()=>{
+  document.querySelectorAll('.sec-toggle').forEach(toggle=>{
+    toggle.addEventListener('click', function(e){
+      if(e.target.closest('.toggle-eye')) return;
+      const body=this.nextElementSibling;
+      body.classList.toggle('collapsed');
+      this.classList.toggle('collapsed');
+    });
+  });
+  renderExpForm(); renderProjForm(); syncAll();
+});
+
+/* ═══ SECTION VISIBILITY ═══ */
+function toggleSection(key, btn) {
+  sectionState[key] = !sectionState[key];
+  const vis = sectionState[key];
+  btn.textContent = vis ? '👁 Shown' : '🙈 Hidden';
+  btn.classList.toggle('eye-hidden', !vis);
+  applySectionVisibility();
+}
+function applySectionVisibility() {
+  ['t1_objective','t2_objective','t3_objective','t4_objective','t5_objective_section','t6_objective_section'].forEach(id=>hide(id,sectionState.objective));
+  ['t1_exp_section','t2_exp_section','t3_exp_section','t4_exp_section','t5_exp_section','t6_exp_section'].forEach(id=>hide(id,sectionState.experience));
+  ['t1_proj_section','t2_proj_section','t3_proj_section','t4_proj_section','t5_proj_section','t6_proj_section'].forEach(id=>hide(id,sectionState.projects));
+  ['t1_achieve_section','t2_achieve_section','t3_achieve_section','t4_achieve_section','t5_achieve_section','t6_achieve_section'].forEach(id=>hide(id,sectionState.achievements));
+  ['t1_skills_section','t2_skills_lsec','t3_skills_sec','t4_skills_sec','t5_skills_sec','t6_skills_sec'].forEach(id=>hide(id,sectionState.skills));
+  ['t1_langs_section','t2_langs_lsec','t3_langs_sec','t4_langs_sec'].forEach(id=>hide(id,sectionState.languages)); // T5 doesn't technically show langs out of box, but handled logically if added
+}
+
+/* ═══ PHOTO ═══ */
+function handlePhoto(event) {
+  const file=event.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const src=e.target.result;
+    const thumb=document.getElementById('photoThumb');
+    if(thumb){thumb.src=src;thumb.style.display='block';}
+    document.getElementById('uploadIcon').style.display='none';
+    document.getElementById('uploadText').innerHTML='<strong style="color:#2d6a4f">✓ Photo uploaded!</strong>';
+    // Included t5_photo and t6_photo targets
+    ['t1_photo','t2_photo','t4_photo','t5_photo','t6_photo'].forEach(id=>{const el=document.getElementById(id);if(el){el.src=src;el.style.display='block';}});
+    const t3pw=document.getElementById('t3_pw'),t3p=document.getElementById('t3_photo');
+    if(t3pw&&t3p){t3p.src=src;t3pw.style.display='block';}
+  };
+  reader.readAsDataURL(file);
+}
+
+/* ═══ EXPERIENCE CARDS ═══ */
+function renderExpForm() {
+  const c=document.getElementById('exp_entries'); if(!c) return; c.innerHTML='';
+  experiences.forEach((exp,i)=>{
+    const card=document.createElement('div'); card.className='entry-card';
+    card.innerHTML=`
+      <div class="entry-card-header">
+        <span class="entry-card-title">Experience</span>
+        <div class="entry-card-right">
+          <span class="entry-card-num">${i+1}</span>
+          ${experiences.length>1?`<button class="btn-remove-entry" onclick="removeExp(${i})">✕ Remove</button>`:''}
+        </div>
+      </div>
+      <div class="field"><label>Job Title / Role</label><input type="text" placeholder="Web Developer Intern" value="${escHtml(exp.role)}" oninput="experiences[${i}].role=this.value;syncAll()"></div>
+      <div class="field"><label>Company</label><input type="text" placeholder="TechCorp Solutions Pvt. Ltd." value="${escHtml(exp.company)}" oninput="experiences[${i}].company=this.value;syncAll()"></div>
+      <div class="row2">
+        <div class="field"><label>Start Date</label><input type="text" placeholder="May 2025" value="${escHtml(exp.start)}" oninput="experiences[${i}].start=this.value;syncAll()"></div>
+        <div class="field"><label>End Date</label><input type="text" placeholder="July 2025" value="${escHtml(exp.end)}" oninput="experiences[${i}].end=this.value;syncAll()"></div>
+      </div>
+      <div class="field"><label>Responsibilities (bullet points)</label>
+        <textarea placeholder="• Developed responsive UIs with React.js" oninput="experiences[${i}].desc=this.value;syncAll()">${escHtml(exp.desc)}</textarea>
+      </div>`;
+    c.appendChild(card);
+  });
+}
+function addExp(){experiences.push({role:'',company:'',start:'',end:'',desc:''});renderExpForm();syncAll();}
+function removeExp(i){experiences.splice(i,1);renderExpForm();syncAll();}
+
+/* ═══ PROJECT CARDS ═══ */
+function renderProjForm() {
+  const c=document.getElementById('proj_entries'); if(!c) return; c.innerHTML='';
+  projects.forEach((proj,i)=>{
+    const card=document.createElement('div'); card.className='entry-card';
+    card.innerHTML=`
+      <div class="entry-card-header">
+        <span class="entry-card-title">Project</span>
+        <div class="entry-card-right">
+          <span class="entry-card-num">${i+1}</span>
+          ${projects.length>1?`<button class="btn-remove-entry" onclick="removeProj(${i})">✕ Remove</button>`:''}
+        </div>
+      </div>
+      <div class="field"><label>Project Title</label><input type="text" placeholder="E-Commerce Platform" value="${escHtml(proj.title)}" oninput="projects[${i}].title=this.value;syncAll()"></div>
+      <div class="field"><label>Tech Stack</label><input type="text" placeholder="React.js, Node.js, MongoDB" value="${escHtml(proj.tech)}" oninput="projects[${i}].tech=this.value;syncAll()"></div>
+      <div class="field"><label>Description</label>
+        <textarea placeholder="• Full-stack platform with JWT auth" oninput="projects[${i}].desc=this.value;syncAll()">${escHtml(proj.desc)}</textarea>
+      </div>`;
+    c.appendChild(card);
+  });
+}
+function addProj(){projects.push({title:'',tech:'',desc:''});renderProjForm();syncAll();}
+function removeProj(i){projects.splice(i,1);renderProjForm();syncAll();}
+
+/* ═══ ESCAPE HTML ═══ */
+function escHtml(str) {
+  return String(str||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* ═══ MAIN SYNC ═══ */
+function syncAll() {
+  const name=v('f_name'),hl=v('f_headline'),email=v('f_email'),phone=v('f_phone'),
+        li=v('f_linkedin'),gh=v('f_portfolio'),loc=v('f_location'),obj=v('f_objective');
+  [1,2,3,4,5,6].forEach(i=>{
+    set('t'+i+'_name',name,'Your Full Name'); set('t'+i+'_headline',hl,'Professional Headline');
+    set('t'+i+'_email',email,'email@example.com'); set('t'+i+'_phone',phone,'+91 0000000000');
+    set('t'+i+'_linkedin',li,'linkedin.com/in/you'); set('t'+i+'_portfolio',gh,'github.com/you');
+    set('t'+i+'_location',loc,'City, State');
+    set('t'+i+'_objective',obj,'Write a compelling career objective...');
+  });
+
+  const bd=v('f_btech_deg'),bc=v('f_btech_college'),by=v('f_btech_year'),bs=v('f_btech_score');
+  const s12=v('f_12_school'),y12=v('f_12_year'),sc12=v('f_12_score');
+  const s10=v('f_10_school'),y10=v('f_10_year'),sc10=v('f_10_score');
+  
+  [1,2,4,5,6].forEach(i=>{
+    set('t'+i+'_btech_deg',bd?bd.split(' ').slice(0,5).join(' '):'B.Tech CSE');
+    set('t'+i+'_btech_college',bc||'XYZ University');
+    set('t'+i+'_btech_meta',[by,bs].filter(Boolean).join(' · ')||'2026 · 8.0 CGPA');
+    set('t'+i+'_12_school',s12||'ABC College');
+    set('t'+i+'_12_meta',[y12,sc12].filter(Boolean).join(' · ')||'2022 · 85%');
+    set('t'+i+'_10_school',s10||'XYZ School');
+    set('t'+i+'_10_meta',[y10,sc10].filter(Boolean).join(' · ')||'2020 · 90%');
+  });
+  
+  set('t3_btech_full',[bd,bc].filter(Boolean).join(' — ')||'B.Tech CSE — XYZ University');
+  set('t3_btech_year',by||'2026'); set('t3_btech_score',bs||'8.0 CGPA');
+  set('t3_12_full',s12?'12th (HSC) — '+s12:'12th (HSC) — ABC College');
+  set('t3_12_year',y12||'2022'); set('t3_12_score',sc12||'85%');
+  set('t3_10_full',s10?'10th (SSC) — '+s10:'10th (SSC) — XYZ School');
+  set('t3_10_year',y10||'2020'); set('t3_10_score',sc10||'90%');
+
+  // Experience mapping
+  const mkT1e=experiences.map(x=>{const d=[x.start,x.end].filter(Boolean).join(' – ')||'Duration';return`<div class="t1ei"><div class="t1eh"><span class="t1er">${x.role||'Role Title'}</span><span class="t1ed">${d}</span></div><div class="t1ec">${x.company||'Company Name'}</div><div class="t1edesc">${x.desc||'• Responsibilities appear here.'}</div></div>`;}).join('');
+  const mkT2e=experiences.map(x=>{const d=[x.start,x.end].filter(Boolean).join(' – ')||'Duration';return`<div class="t2ei"><div class="t2eh"><span class="t2er">${x.role||'Role Title'}</span><span class="t2ed">${d}</span></div><div class="t2ec">${x.company||'Company Name'}</div><div class="t2edesc">${x.desc||'• Responsibilities appear here.'}</div></div>`;}).join('');
+  const mkT3e=experiences.map(x=>{const d=[x.start,x.end].filter(Boolean).join(' – ')||'Duration';return`<div class="t3ei"><div class="t3eh"><span class="t3er">${x.role||'Role Title'}</span><span class="t3ed">${d}</span></div><div class="t3ec">${x.company||'Company Name'}</div><div class="t3edesc">${x.desc||'• Responsibilities appear here.'}</div></div>`;}).join('');
+  const mkT4e=experiences.map(x=>{const d=[x.start,x.end].filter(Boolean).join(' – ')||'Duration';return`<div class="t4ei"><div class="t4eh"><span class="t4er">${x.role||'Role Title'}</span><span class="t4ed">${d}</span></div><div class="t4ec">${x.company||'Company Name'}</div><div class="t4edesc">${x.desc||'• Responsibilities appear here.'}</div></div>`;}).join('');
+  
+  // Custom structure for T5 (Company on top/left) and T6 (Role bold blue)
+  const mkT5e=experiences.map(x=>{const d=[x.start,x.end].filter(Boolean).join(' – ')||'Duration';return`<div class="t5ei"><div class="t5eh"><span class="t5er">${x.company||'Company Name'}</span></div><div class="t5eh"><span class="t5ec">${x.role||'Role Title'}</span><span class="t5ed">${d}</span></div><div class="t5edesc">${x.desc||'• Responsibilities appear here.'}</div></div>`;}).join('');
+  const mkT6e=experiences.map(x=>{const d=[x.start,x.end].filter(Boolean).join(' – ')||'Duration';return`<div class="t6ei"><div class="t6eh"><span class="t6er">${x.role||'Role Title'}</span><span class="t6ed">${d}</span></div><div class="t6ec">${x.company||'Company Name'}</div><div class="t6edesc">${x.desc||'• Responsibilities appear here.'}</div></div>`;}).join('');
+
+  setH('t1_exp_list',mkT1e); setH('t2_exp_list',mkT2e); setH('t3_exp_list',mkT3e); setH('t4_exp_list',mkT4e); setH('t5_exp_list',mkT5e); setH('t6_exp_list',mkT6e);
+
+  // Projects mapping
+  const mkT1p=projects.map(p=>`<div class="t1pi"><div class="t1ph"><span class="t1pt">${p.title||'Project Title'}</span><span class="t1ptech">${p.tech||'Tech Stack'}</span></div><div class="t1pdesc">${p.desc||'• Description.'}</div></div>`).join('');
+  const mkT2p=projects.map(p=>`<div class="t2pi"><div class="t2ph"><span class="t2pt">${p.title||'Project Title'}</span><span class="t2ptech">${p.tech||'Tech Stack'}</span></div><div class="t2pdesc">${p.desc||'• Description.'}</div></div>`).join('');
+  const mkT3p=projects.map(p=>`<div class="t3pi"><div class="t3ph"><span class="t3pt">${p.title||'Project Title'}</span><span class="t3ptech">${p.tech||'Tech Stack'}</span></div><div class="t3pdesc">${p.desc||'• Description.'}</div></div>`).join('');
+  const mkT4p=projects.map(p=>`<div class="t4pi"><div class="t4ph"><span class="t4pt">${p.title||'Project Title'}</span><span class="t4ptech">${p.tech||'Tech Stack'}</span></div><div class="t4pdesc">${p.desc||'• Description.'}</div></div>`).join('');
+  
+  // Custom project render for T5 and T6
+  const mkT5p=projects.map(p=>`<div class="t5ei"><div class="t5eh"><span class="t5er">${p.title||'Project Title'}</span></div><div class="t5ec">${p.tech||'Tech Stack'}</div><div class="t5edesc">${p.desc||'• Description.'}</div></div>`).join('');
+  const mkT6p=projects.map(p=>`<div class="t6ei"><div class="t6eh"><span class="t6er">${p.title||'Project Title'}</span><span class="t6ed">${p.tech||'Tech Stack'}</span></div><div class="t6edesc">${p.desc||'• Description.'}</div></div>`).join('');
+
+  setH('t1_proj_list',mkT1p); setH('t2_proj_list',mkT2p); setH('t3_proj_list',mkT3p); setH('t4_proj_list',mkT4p); setH('t5_proj_list',mkT5p); setH('t6_proj_list',mkT6p);
+
+  // Skills
+  const skills=v('f_skills').split(',').map(s=>s.trim()).filter(Boolean);
+  const sfb='<div style="opacity:0.4;font-size:0.85em">Add skills →</div>';
+  setH('t1_skills',skills.length?skills.map(s=>`<div class="t1sk"><span class="t1skd"></span>${s}</div>`).join(''):sfb);
+  setH('t2_skills',skills.length?skills.map(s=>`<div class="t2ski"><span class="t2skd"></span>${s}</div>`).join(''):sfb);
+  set('t3_skills',skills.join(' · ')||'Add your skills →');
+  setH('t4_skills',skills.length?skills.map(s=>`<div class="t4ski"><span class="t4skd"></span>${s}</div>`).join(''):sfb);
+  set('t5_skills',skills.join(' • ')||'Add your skills →');
+  set('t6_skills',skills.join(' • ')||'Add your skills →');
+
+  // Languages
+  const langs=v('f_langs').split(',').map(s=>s.trim()).filter(Boolean);
+  setH('t1_langs',langs.length?langs.map(l=>`<div class="t1lang">${l}</div>`).join(''):'<div class="t1lang">English · Hindi</div>');
+  setH('t2_langs',langs.length?langs.map(l=>`<div class="t2ski"><span class="t2skd"></span>${l}</div>`).join(''):'<div class="t2ski"><span class="t2skd"></span>English, Hindi</div>');
+  set('t3_langs',langs.join(' · ')||'English, Hindi');
+  setH('t4_langs',langs.length?langs.map(l=>`<div class="t4langi"><span class="t4skd"></span>${l}</div>`).join(''):'<div class="t4langi">English, Hindi</div>');
+
+  // Achievements
+  const ar=v('f_achievements');
+  if(ar){
+    const lines=ar.split('\n').filter(l=>l.trim()).map(l=>l.replace(/^•\s*/,''));
+    setH('t1_achievements',lines.map(l=>`<div class="t1ach"><span class="t1achd"></span>${l}</div>`).join(''));
+    setH('t2_achievements',lines.map(l=>`<div class="t2ach"><span class="t2achd"></span>${l}</div>`).join(''));
+    setH('t3_achievements',lines.map(l=>`<div class="t3ach">${l}</div>`).join(''));
+    setH('t4_achievements',lines.map(l=>`<div class="t4ach"><span class="t4achd"></span>${l}</div>`).join(''));
+    setH('t5_achievements',lines.map(l=>`<div style="margin-bottom:3px; display:flex; align-items:flex-start;"><span style="margin-right:8px">•</span>${l}</div>`).join(''));
+    setH('t6_achievements',lines.map(l=>`<div style="margin-bottom:3px; display:flex; align-items:flex-start;"><span style="margin-right:8px; color:var(--t6-blue); font-weight:bold">•</span>${l}</div>`).join(''));
+  }
+
+  applySectionVisibility();
+}
+
+/* ═══════════════════════════════════════
+   PDF EXPORT — html2canvas + jsPDF
+   (A4 portrait, 210×297mm, 2x DPI)
+═══════════════════════════════════════ */
+async function exportPDF() {
+  const overlay = document.getElementById('exportOverlay');
+  const msgEl  = document.getElementById('exportMsg');
+  const btns   = [document.getElementById('topExportBtn'), document.getElementById('navExportBtn')];
+
+  // Disable buttons + show overlay
+  btns.forEach(b => { if(b) { b.disabled=true; } });
+  overlay.classList.add('show');
+  msgEl.textContent = 'Capturing resume…';
+
+  try {
+    // Get the currently visible template element
+    const resumeEl = document.getElementById('tmpl' + currentTemplate);
+    if (!resumeEl) throw new Error('No template found');
+
+    // Temporarily make the element fixed-size so html2canvas captures the whole thing
+    const origStyle = resumeEl.getAttribute('style') || '';
+    resumeEl.style.minHeight = '';
+    resumeEl.style.height = 'auto';
+
+    msgEl.textContent = 'Rendering…';
+
+    // Capture at 2× scale for crisp output
+    const canvas = await html2canvas(resumeEl, {
+      scale: 2,
+      useCORS: true,
+      allowTaint: true,
+      backgroundColor: currentTemplate === 4 ? '#13120f' : '#ffffff',
+      logging: false,
+      imageTimeout: 0,
+    });
+
+    // Restore original style
+    resumeEl.setAttribute('style', origStyle);
+
+    msgEl.textContent = 'Building PDF…';
+
+    const { jsPDF } = window.jspdf;
+
+    // A4 dimensions in mm
+    const A4_W = 210;
+    const A4_H = 297;
+
+    // Canvas dimensions in mm (96 dpi → mm: px * 25.4 / 96, but we used scale:2 so divide by 2)
+    const pxW = canvas.width;
+    const pxH = canvas.height;
+
+    // Figure out PDF dimensions: fit width to A4, allow taller pages
+    const mmPerPx = A4_W / pxW;
+    const contentH = pxH * mmPerPx;
+
+    // If content fits on one page, use that; otherwise use multi-page
+    const pageH = Math.max(A4_H, contentH);
+
+    const pdf = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: [A4_W, pageH],
+      compress: true,
+    });
+
+    const imgData = canvas.toDataURL('image/jpeg', 0.96);
+    pdf.addImage(imgData, 'JPEG', 0, 0, A4_W, contentH, '', 'FAST');
+
+    // Build filename from name field or fallback
+    const name = v('f_name') || 'Resume';
+    const safeName = name.replace(/[^a-z0-9_\-\s]/gi,'').trim().replace(/\s+/g,'_') || 'Resume';
+    const tmplNames = ['Classic','Navy','Minimal','Executive','Serif','ModernBlue'];
+    const filename = `${safeName}_${tmplNames[currentTemplate-1]}_Resume.pdf`;
+
+    msgEl.textContent = 'Saving file…';
+    pdf.save(filename);
+
+    overlay.classList.remove('show');
+    btns.forEach(b => { if(b) b.disabled=false; });
+    showToast(`Downloaded: ${filename}`, 'success');
+  } catch(err) {
+    overlay.classList.remove('show');
+    btns.forEach(b => { if(b) b.disabled=false; });
+    console.error('PDF export error:', err);
+    showToast('Export failed. Try again.', 'error');
+  }
+}
+</script>
+</body>
+</html>
